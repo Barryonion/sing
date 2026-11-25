@@ -1,0 +1,10 @@
+SR=48000 frame=3072 hop=1024 rmsGate=0.01 clarityGate=0.6 median=5
+sine 440 (纯音锚点)                            -> det 100.0%  meanErr +0.000%  maxErr +0.000%  octJumps 0  clarity 1.000
+sine 220 (A3)                              -> det 100.0%  meanErr +0.000%  maxErr +0.000%  octJumps 0  clarity 1.000
+voice-ish 220 + 5 harmonics + vibrato      -> det 100.0%  meanErr +0.002%  maxErr +0.275%  octJumps 0  clarity 0.999
+voice-ish 110 (男声 A2) + 5 harmonics        -> det 100.0%  meanErr +0.000%  maxErr +0.001%  octJumps 0  clarity 1.000
+sweep 100->800 (滑音, 5s)                    -> det 100.0%  meanErr -0.044%  maxErr +0.055%  octJumps 0  clarity 0.999
+sweep 800->100 (下滑音, 5s)                   -> det 100.0%  meanErr +0.046%  maxErr +0.057%  octJumps 0  clarity 0.999
+white noise (应未检出)                         -> det   0.0% (expect low)
+silence (应未检出)                             -> det   0.0% (expect low)
+done
