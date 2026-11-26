@@ -25,8 +25,10 @@ class PitchEngine(
     private val requestedRate: Int = 48000,
     private val frameSize: Int = 3072,   // 64ms @48k
     private val hopSize: Int = 1024,     // 21.3ms @48k → ~47 帧/秒
-    private val rmsGate: Double = 0.010,
+    private val rmsGate: Double = 0.001, // 实测校准: 环境底噪 0.0004-0.0006 / 数字静音 0.0000 / 外放耦合 0.0015 / 人声近讲 0.05+
     private val clarityGate: Double = 0.6,
+    /** 期望音域窗口锚点（练习目标音）；T0 实测发现无锚时八度防护会自锁——历史被一次错值污染后无法回正 */
+    private val expectedF0: () -> Double? = { null },
 ) {
     companion object {
         const val TAG = "SingT0"
@@ -51,11 +53,12 @@ class PitchEngine(
         val wallNanos: Long,      // System.nanoTime() 分析完成时
         val sampleIndex: Long,    // 帧末样本全局序号
         val captureNanos: Long,   // 帧末样本硬件采集时刻（AudioTimestamp 映射，0=不可用）
-        val f0Raw: Double?,       // 单帧 MPM 选取（八度防护后）
+        val f0Mpm: Double?,       // MPM 主选择原始值（不受 RMS 门限影响，永远记录）
+        val f0Raw: Double?,       // 单帧选取（八度防护后；仅 rms≥gate 时计算）
         val f0Median: Double?,    // 5 帧对数中值
         val clarity: Double,
         val rms: Double,
-        val detected: Boolean,
+        val detected: Boolean,    // rms≥gate && clarity≥clarityGate
     )
 
     @Volatile
@@ -118,7 +121,7 @@ class PitchEngine(
         record = rec
         actualRate = rec.sampleRate
         mpm = Mpm(actualRate.toDouble())
-        tracker = PitchTracker(medianFrames = 5)
+        tracker = PitchTracker(medianFrames = 5, expectedF0 = expectedF0())
         ring = FloatArray(frameSize + hopSize * 4)
         totalSamples = 0
         lastAnalyzed = -1
@@ -166,6 +169,7 @@ class PitchEngine(
         while (running) {
             val n = rec.read(chunk, 0, chunk.size)
             if (n < 0) {
+                Log.e(TAG, "EV,read_error,${System.nanoTime()},$n")
                 listener.onError("AudioRecord.read=$n")
                 running = false
                 break
@@ -219,6 +223,7 @@ class PitchEngine(
         val rms = sqrt(sq / frameSize)
         val r = mpm.detect(frameBuf)
         val clarity = r.best?.value ?: r.strongest?.value ?: 0.0
+        val f0Mpm: Double? = r.best?.f0 ?: r.strongest?.f0
         var f0Raw: Double? = null
         var f0Med: Double? = null
         var detected = false
@@ -233,11 +238,11 @@ class PitchEngine(
         val cap = captureNanosFor(totalSamples)
         val wall = System.nanoTime()
         // CSV 帧日志（装机实测数据采集用）:
-        // F,wallNanos,sampleIndex,captureNanos,f0Raw(-1=无),f0Median(-1=无),clarity,rms,detected
+        // F,wallNanos,sampleIndex,captureNanos,f0Mpm(-1=无),f0Raw(-1=无),f0Median(-1=无),clarity,rms,detected
         Log.d(TAG, "F,$wall,$totalSamples,$cap," +
-                "%.2f,%.2f,%.3f,%.4f,%b".format(f0Raw ?: -1.0, f0Med ?: -1.0, clarity, rms, detected))
+                "%.2f,%.2f,%.2f,%.3f,%.4f,%b".format(f0Mpm ?: -1.0, f0Raw ?: -1.0, f0Med ?: -1.0, clarity, rms, detected))
         listener.onFrame(
-            Frame(wall, totalSamples, cap, f0Raw, f0Med, clarity, rms, detected)
+            Frame(wall, totalSamples, cap, f0Mpm, f0Raw, f0Med, clarity, rms, detected)
         )
     }
 }

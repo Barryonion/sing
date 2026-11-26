@@ -6,4 +6,5 @@
     <string name="tone_on">Tone on</string>
     <string name="tone_off">Tone off</string>
     <string name="target_none">Target: nearest semitone</string>
+    <string name="wav_play">Wav play</string>
 </resources>

@@ -29,6 +29,12 @@ class TonePlayer {
     fun start(freqHz: Double): Boolean {
         stop()
         this.freq = freqHz
+        // 先定长度再建 track：静态模式 buffer 必须 >= 数据字节数，
+        // 固定 48000 会在 len*2 > 48000 的频率上静默失败（T0 实测 415.3Hz 踩坑）
+        val len0 = 48000 / 2
+        val nPer = kotlin.math.round(len0 * freqHz / 48000.0).toInt().coerceAtLeast(1)
+        val len = kotlin.math.round(nPer * 48000.0 / freqHz).toInt()
+        if (len <= 0 || len > len0 + 6000) return false
         val t = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -44,17 +50,10 @@ class TonePlayer {
                     .build()
             )
             .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(48000) // 0.5s mono 16bit
+            .setBufferSizeInBytes(len * 2 + 1024)
             .build()
         actualRate = t.sampleRate
-        // 整数周期循环: len ≈ sr/2，取整后 fGen = nPeriods*sr/len 保证无缝
-        val len0 = actualRate / 2
-        val nPer = kotlin.math.round(len0 * freqHz / actualRate).toInt().coerceAtLeast(1)
-        val len = kotlin.math.round(nPer * actualRate.toDouble() / freqHz).toInt()
-        if (len <= 0 || len > len0 + actualRate / 8) {
-            t.release()
-            return false
-        }
+        // 整数周期循环: fGen = nPeriods*sr/len 保证无缝循环
         genFreq = nPer.toDouble() * actualRate / len
         val samples = ShortArray(len)
         var i = 0

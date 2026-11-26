@@ -112,4 +112,10 @@
             android:layout_weight="1"
             android:text="+" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/wavBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/wav_play" />
 </LinearLayout>

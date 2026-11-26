@@ -3,7 +3,7 @@
 
 Usage: python3 -I analyze.py device-session.log
 Lines (app side, all System.nanoTime() on device clock):
-  F,wallNanos,sampleIndex,captureNanos,f0Raw,f0Med,clarity,rms,detected
+  F,wallNanos,sampleIndex,captureNanos,f0Mpm,f0Raw,f0Med,clarity,rms,detected
   EV,tone_change,<nanos>,<freq>   EV,tone_off,<nanos>   EV,tone_change...
   EV,engine_on,<nanos>  EV,engine_off,<nanos>
   EV,target_mode,<nanos>,<f0>
@@ -24,12 +24,12 @@ def main(path):
                 continue
             payload = p[-1]
             f = payload.split(",")
-            if f[0] == "F" and len(f) == 9:
+            if f[0] == "F" and len(f) == 10:
                 frames.append(dict(
                     wall=int(f[1]), idx=int(f[2]), cap=int(f[3]),
-                    f0raw=float(f[4]), f0med=float(f[5]),
-                    cl=float(f[6]), rms=float(f[7]),
-                    det=(f[8] == "true")))
+                    f0mpm=float(f[4]), f0raw=float(f[5]), f0med=float(f[6]),
+                    cl=float(f[7]), rms=float(f[8]),
+                    det=(f[9] == "true")))
             elif f[0] == "EV" and len(f) >= 3:
                 events.append((int(f[2]), f[1], float(f[3]) if len(f) > 3 else None))
             elif f[0] == "AUDIOINFO":
@@ -50,16 +50,8 @@ def main(path):
     # ---- segments by tone events
     marks = [(e[0], e[1], e[2]) for e in events if e[1] in ("tone_change", "tone_off", "engine_on", "engine_off")]
     marks.sort(key=lambda x: x[0])
-    segs = []
-    cur = ("start", None)
-    for m in marks:
-        if cur[0] != "start" and frames and any(cur[2] is not None or True for _ in [0]):
-            pass
-        segs.append((cur[0], m[0], cur[1], cur[2]))
-        cur = (m[1], m[2])
-    segs.append((cur[0], None, None, cur[1] if False else None))
 
-    # simpler: walk frames between consecutive marks
+    # walk frames between consecutive marks
     print("\n%-10s %-9s %-6s %-9s %-9s %-7s %-7s %-7s" %
           ("segment", "nFrames", "det%", "f0med", "medErr%", "clarity", "rms", "latMs"))
     bounds = [(m[0], m[1], m[2]) for m in marks]

@@ -3,6 +3,7 @@ package com.sing.spike
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
@@ -17,6 +18,8 @@ class MainActivity : Activity() {
 
     private var engine: PitchEngine? = null
     private val tone = TonePlayer()
+    /** Pixel 自放自收测试载体: 循环播放 app 外部私有目录里 adb push 进来的 wav */
+    private var wavPlayer: MediaPlayer? = null
 
     /** null = 最近半音模式；非 null = 目标音 */
     private var targetF0: Double? = null
@@ -36,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var targetDownBtn: Button
     private lateinit var targetUpBtn: Button
     private lateinit var targetNoteView: TextView
+    private lateinit var wavBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,10 +58,12 @@ class MainActivity : Activity() {
         targetDownBtn = findViewById(R.id.targetDownBtn)
         targetUpBtn = findViewById(R.id.targetUpBtn)
         targetNoteView = findViewById(R.id.targetNoteView)
+        wavBtn = findViewById(R.id.wavBtn)
 
         startBtn.setOnClickListener {
             if (engine?.running == true) stopEngine() else tryStartEngine()
         }
+        wavBtn.setOnClickListener { toggleWav() }
         toneBtn.setOnClickListener { toggleTone() }
         toneDownBtn.setOnClickListener { shiftTone(-1) }
         toneUpBtn.setOnClickListener { shiftTone(1) }
@@ -91,7 +97,10 @@ class MainActivity : Activity() {
 
     private fun startEngine() {
         pitchView.clear()
-        val eng = PitchEngine(requestedRate = 48000, frameSize = 3072, hopSize = 1024)
+        val eng = PitchEngine(
+            requestedRate = 48000, frameSize = 3072, hopSize = 1024,
+            expectedF0 = { targetF0 },
+        )
         val ok = eng.start(object : PitchEngine.Listener {
             override fun onAudioInfo(info: PitchEngine.AudioInfo) {
                 runOnUiThread {
@@ -204,11 +213,52 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun toggleWav() {
+        if (wavPlayer != null) {
+            stopWav()
+            return
+        }
+        val dir = getExternalFilesDir(null)
+        val wavs = dir?.listFiles { f -> f.isFile && f.name.endsWith(".wav") }?.sortedBy { it.name }
+        if (wavs.isNullOrEmpty()) {
+            statusView.text = "no wav in ${dir?.absolutePath}"
+            return
+        }
+        try {
+            val f = wavs[0]
+            val mp = MediaPlayer()
+            mp.setDataSource(f.absolutePath)
+            mp.isLooping = true
+            mp.prepare()
+            mp.start()
+            wavPlayer = mp
+            wavBtn.text = "Wav off (%s)".format(f.name.removeSuffix(".wav"))
+            Log.i(PitchEngine.TAG, "EV,wav_on,${System.nanoTime()},${f.name}")
+        } catch (e: Exception) {
+            statusView.text = "wav error: $e"
+            Log.w(PitchEngine.TAG, "EV,wav_error,${System.nanoTime()},$e")
+        }
+    }
+
+    private fun stopWav() {
+        wavPlayer?.let {
+            try {
+                it.stop()
+                it.release()
+            } catch (_: Exception) {
+            }
+        }
+        wavPlayer = null
+        wavBtn.setText(R.string.wav_play)
+        Log.i(PitchEngine.TAG, "EV,wav_off,${System.nanoTime()}")
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         engine?.stop()
         engine = null
         tone.stop()
+        stopWav()
     }
 
     companion object {
