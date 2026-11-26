@@ -21,8 +21,9 @@ T0 通过后 T1 才立项——本 README 即闸门结论。
 
 选型理由：
 - **JDK 17**：AGP 8.x 的最低要求即 17；本机已装 Corretto 17.0.6（arm64 原生），
-  零下载零新变量。系统默认 `java` 是 1.8，因此仓内 `gradle.properties` 写死
-  `org.gradle.java.home` 指向 Corretto 17——**不设此项 `./gradlew` 会起不来**。
+  零下载零新变量。系统默认 `java` 是 1.8，因此在**用户级**
+  `~/.gradle/gradle.properties` 写 `org.gradle.java.home` 指向 Corretto 17
+  （机器特定路径不入仓）——**不设此项 `./gradlew` 会起不来**。
 - **AGP 8.7.3 + Gradle 8.9 + Kotlin 2.0.21**：这是 Android Studio Ladybug
   时代经过大规模验证的组合矩阵，互相兼容关系明确；2026-11 当前虽有更新的
   AGP 9.x，但 T0 闸门单要的是"构建链一次搭通"的确定性，不是追新——版本
@@ -103,7 +104,8 @@ AUDIOINFO,<src>,<reqRate>,<actualRate>,<channels>,<bufferFrames>,<minBufferBytes
 4. `JAVA_HOME=<jdk17> sdkmanager --licenses` 全 yes
 5. `sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"`
 6. adb 用 homebrew platform-tools（`brew install android-platform-tools`）
-7. `local.properties` 写 `sdk.dir`，`gradle.properties` 写 `org.gradle.java.home`
+7. `local.properties` 写 `sdk.dir`；`~/.gradle/gradle.properties` 写
+   `org.gradle.java.home`（用户级、不入仓），或以 `JAVA_HOME` 环境变量指 JDK17
 8. `./gradlew clean :app:assembleDebug`
 
 ## 5. T0 实测数据（Pixel 6, Android 17 / API 37, oriole）
@@ -289,8 +291,9 @@ T1 建议：
 4. dl.google.com 对整包 GET 偶发回 404 HTML 错误页（HEAD/分段 GET 却
    200）；repository2-3.xml 列出的最大 build 号未必已发布——下载用
    `--retry --retry-all-errors -C -` 续传并选已发布版本号
-5. 系统 java 1.8 时 gradle.properties 必须显式 org.gradle.java.home 指
-   JDK 17（Corretto 已在机）——README §1 已记录
+5. 系统 java 1.8 时必须在用户级 `~/.gradle/gradle.properties` 显式
+   `org.gradle.java.home` 指 JDK 17（Corretto 已在机，不入仓）——README §1
+   已记录
 6. **本机 multimodal 截图读取通道被注入假证据（2 次实证）**：T0 实测中
    两张 anchor PNG 显示不可能参数组合（rms 低于门限却显示检出值、从未
    激活的 target 参考线、iOS 风格内嵌照片）。经现场对照（实时抓屏与日志
