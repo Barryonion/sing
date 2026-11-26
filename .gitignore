@@ -7,3 +7,4 @@ local.properties
 .kotlin/
 captures/
 *.apk.idsig
+t0-data/*.mp4
