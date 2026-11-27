@@ -163,6 +163,10 @@ class PitchEngine(
         thread = null
     }
 
+    /** 清空八度防护历史（换目标音/听→唱切换时用——历史中值锚点不应跨音泄漏，
+     *  T1 实测：听音段混入的联合次谐波会污染演唱段判定并自锁） */
+    fun resetTracker() = tracker.reset()
+
     private fun loop(listener: Listener) {
         val rec = record ?: return
         val chunk = ShortArray(hopSize)

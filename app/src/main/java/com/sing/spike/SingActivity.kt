@@ -29,8 +29,7 @@ class SingActivity : BasePracticeActivity() {
         enterIntro()
     }
 
-    override fun onMicGranted() {
-        startEngine({ target })
+    override fun onFlowStart() {
         if (phase == Phase.INTRO) enterFirstNote()
     }
 
@@ -41,7 +40,7 @@ class SingActivity : BasePracticeActivity() {
             notes.size, Notes.name(lo), Notes.name(hi),
             if (store.profile() == null) "（未测定，先用默认——建议做一次水平测定）" else "")
         actionBtn.text = "开始跟唱"
-        actionBtn.setOnClickListener { tryStartEngine({ target }) }
+        actionBtn.setOnClickListener { startPractice({ target }) }
         logPhase("intro")
     }
 
@@ -71,6 +70,7 @@ class SingActivity : BasePracticeActivity() {
     private fun enterSing() {
         phase = Phase.NOTE_SING
         singFrames.clear()
+        engine?.resetTracker() // 听音段的历史不带入演唱段（防混音污染自锁）
         promptView.text = "唱——（4 秒）"
         logPhase("note_sing,%d".format(noteIdx))
         handler.postDelayed({ endSing() }, 4000)

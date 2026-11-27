@@ -39,19 +39,25 @@ abstract class BasePracticeActivity : Activity() {
         actionBtn = findViewById(R.id.actionBtn)
     }
 
-    protected fun tryStartEngine(expected: () -> Double?) {
+    /** 练习开始唯一入口: 权限在手→起引擎→进流程; 无权限→申请, 批准后同路。 */
+    protected fun startPractice(expected: () -> Double?) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             startEngine(expected)
+            onFlowStart()
         } else {
+            pendingExpected = expected
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_PERM)
         }
     }
+
+    private var pendingExpected: (() -> Double?)? = null
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_PERM) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                onMicGranted()
+                startEngine(pendingExpected ?: { null })
+                onFlowStart()
             } else {
                 statusView.text = "麦克风权限被拒——练歌需要它（设置里可改）"
                 Log.i(PitchEngine.TAG, "EV,mic_denied,${System.nanoTime()}")
@@ -59,7 +65,8 @@ abstract class BasePracticeActivity : Activity() {
         }
     }
 
-    protected abstract fun onMicGranted()
+    /** 引擎已起, 进入各练习流程的首阶段。 */
+    protected abstract fun onFlowStart()
 
     protected fun startEngine(expected: () -> Double?) {
         pitchView.clear()

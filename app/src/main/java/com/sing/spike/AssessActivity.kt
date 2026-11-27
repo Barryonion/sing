@@ -36,8 +36,7 @@ class AssessActivity : BasePracticeActivity() {
         enterIntro()
     }
 
-    override fun onMicGranted() {
-        startEngine({ target })
+    override fun onFlowStart() {
         if (phase == Phase.INTRO) enterMic()
     }
 
@@ -45,7 +44,7 @@ class AssessActivity : BasePracticeActivity() {
         phase = Phase.INTRO
         promptView.text = "水平测定 · 约 5 分钟\n① 麦克风自检 ② 音域滑音（上/下）③ 音准五音"
         actionBtn.text = "开始测定"
-        actionBtn.setOnClickListener { tryStartEngine({ target }) }
+        actionBtn.setOnClickListener { startPractice({ target }) }
         logPhase("intro")
     }
 
@@ -161,6 +160,7 @@ class AssessActivity : BasePracticeActivity() {
     private fun enterNoteSing() {
         phase = Phase.NOTE_SING
         singFrames.clear()
+        engine?.resetTracker() // 听音段的历史不带入演唱段（防混音污染自锁）
         promptView.text = "唱——保持这个音（4 秒）"
         logPhase("note_sing,%d".format(noteIdx))
         handler.postDelayed({ endNoteSing() }, 4000)
