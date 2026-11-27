@@ -1,8 +1,8 @@
-# 歌霸 / sing — 原生 Android T0 实测 spike
+# 歌霸 / sing — 原生 Android 唱歌训练 App
 
-单号 2026-11-25-02（承接 plan-2026-11-25-01 附录 B 平台改道：原生 Kotlin）。
-本仓即 T0 产出物：构建链、最小音准检测 App（MPM）、Pixel 6 实测数据。
-T0 通过后 T1 才立项——本 README 即闸门结论。
+单号 2026-11-25-02（T0 spike）+ 2026-11-27-01（T1 MVP）。本仓即产出物：
+构建链、音准检测引擎（MPM）、Pixel 6 实测数据、T1 MVP App。
+T0 闸门已过（§5-§7）；T1 交付 MVP 正形（§9）。
 
 > 公开仓说明：两段实测录屏佐证（mp4）不入公开仓，存档于维护者本地；仓内证据以日志 CSV 为准。
 
@@ -51,12 +51,15 @@ cd ~/github/sing
 
 ## 2. App（最小音准检测，刻意零依赖）
 
-结构：
+结构（T1 后）：
 
 ```
-app/      原生 App：单 Activity + 经典 Views + 自绘 Canvas（无 AndroidX/Compose/Material）
-core/     纯 Kotlin 算法模块（Mpm.kt / PitchTracker.kt / Notes.kt，无 android.* import）
+app/      原生 App：主界面/测定/跟唱/今日 四 Activity + 经典 Views + 自绘 Canvas
+          （无 AndroidX/Compose/Material；引擎/播放/StateStore/提醒/调试音源）
+core/     纯 Kotlin 算法模块（Mpm.kt / PitchTracker.kt / Notes.kt / Assess.kt /
+          Streak.kt，无 android.* import）
 validation/  宿主机算法验证模块（同一 core 源，装机前先过一遍）
+t0-data/  T0/T1 实测日志与分析脚本（analyze.py / gen_wav_t1.py）
 ```
 
 音频管线（与方案 §1.4 精神一致，落地为原生）：
@@ -348,3 +351,110 @@ T1 建议：
 - 未动 mianba/legion 等现有仓库（军团仓仅按流程追加派单状态行）
 - 依赖下载仅走 gradle/maven/google 公网
 - debug 签名 APK 侧装自用
+
+（T1 约束遵守见 §9.6）
+
+## 9. T1 MVP（2026-11-27，单 2026-11-27-01）
+
+交付形态：**Caesar 在 Pixel 6 主屏点开「歌霸」图标，完成一次 10 分钟日常
+练习——水平测定 → 跟唱有实时反馈 → streak 记账**。分支 feat/t1-mvp。
+
+### 9.1 功能清单（方案 M0/M2/M8 裁剪，节奏基线随 T3 不做）
+
+| 模块 | 内容 |
+|---|---|
+| M0 水平测定 | 麦克风自检（6s 检出计数）→ 音域探测（先听参考音再半音滑升/滑降，稳定窗探边界：连续 12 帧≈0.5s 且窗内极差 ≤1 半音）→ 音准基线（舒适区 5 音先听后唱，每音判定 + 平均 cents + 命中率）→ 画像落 state |
+| M2 跟唱 | 8 音先听后唱闭环：播参考音 1.5s → 唱 4s（实时曲线+cents）→ 每音判定（命中≤±50¢/偏高/偏低/八度错>±600¢）→ session 小结（平均偏差、命中率、逐音标记）；期望音域按画像自适应 |
+| M8 streak | {current, best, lastCompletedDay}，完成任一练习即记当日、同日幂等、连日递增、断日重置——纯逻辑在 core（宿主机 6 项断言单测）+ 装机实证幂等 |
+| 每日提醒 | 默认 20:30（今日面板 ±15 分可调），AlarmManager.setAndAllowWhileIdle + 广播自发通知并排次日 + 开机重排；演示按钮即时触发 |
+| App 正形 | label「歌霸」+ 自适应图标（八分音符矢量，单色层齐备）；三入口主界面（测定/跟唱/今日）；纯中文 UI；**manifest 无 INTERNET**（权限仅 RECORD_AUDIO/POST_NOTIFICATIONS/RECEIVE_BOOT_COMPLETED，aapt 复核 0 命中） |
+
+state（app 私有目录 state.json，原子写）：profile（音域/等级/偏差/命中率/
+测定日）+ streak + history（每日一行聚合指标）+ reminder 时刻。音频永不
+落盘（方案 §4.3 铁律）。
+
+实测驱动修复（装机日志实证）：① 听→唱切换重置八度防护历史——听音段
+混入的联合次谐波会污染演唱段判定并自锁（G3 判定 SHARP→OCTAVE_DOWN
+劣化实录）；② 练习开始双入口并发起两个引擎（双 engine_on 日志）。
+
+### 9.2 CPU 优化前后对比（任务书验收项，同工况 A/B）
+
+工况：引擎 48kHz 检测 + 曲线动画 + b-steady220.wav（人声式测试源）
+自放自收 @媒体音量 21，Pixel 6 平放桌面；`top -n 3 -d 2` 单核 %。
+
+| 版本 | 样本 | 说明 |
+|---|---|---|
+| T0 (0.1.0-t0) | **103.0 / 96.2** | 每帧全量 MPM、Double 逐元素热路径、47fps |
+| T1 (0.2.0-t1) | **75.0 / 57.1 / 53.5 / 50.0** | 三招齐下（下述），收敛后 ~50-57 |
+| T1 静音待唱 | **24.1 / 21.4 / 21.4** | RMS 门限下跳过 MPM（旧版无此路径，静音也全量算） |
+
+三招：RMS 门限（0.001）以下直接跳过 MPM 全窗 NSDF；热路径全部 Float
+运算（MPM 相关 512 样本块 Float 累加+块和入 Double，引擎 DC/RMS 同改）；
+分析步进 2×hop（实测帧距 42.5ms = 23.5fps，UI 曲线同步降频无感）。
+精度无回归：宿主机验证（同一 core 代码）稳态 0.000%、双向滑音 max
+0.056%（T0 纯 Double 版 0.057%）。
+
+活跃练习态降幅 ≈45-50%（99.6→~53 均值）；待唱静音态从「无差别全量」
+降到 ~21-24%（真实使用中听音段/换音间隙/停顿占大头，体感收益更大）。
+耗电直测（拔线 10 分钟实练）留 Caesar 终验——T0 §5.5 口径。
+
+### 9.3 宿主机验证（:validation:run，装机前先过）
+
+```
+cd ~/github/sing && ./gradlew :validation:run
+```
+
+- MPM 算法套件（参数与引擎一致：48k/3072/1024/stride2/门限 0.001）：
+  稳态 440/220/110 均 0.000% 误差、voice-ish+颤音 0.004%、双向 3 八度
+  滑音 max 0.056%、零八度跳、白噪/静音 0% 误检
+- T1 新增 26 项纯逻辑断言（失败即非零退出）：streak 6（首记/同日幂等/
+  连日递增/断日重置 best 保留/二轮连日/冷启动）、判定边界 8（±50¢ 命中
+  界、±600¢ 八度界、帧数不足 NO_VOICE）、窗口统计 1、音域探测 5（滑升+
+  保持→边界 ±40¢、慢滑无保持、快滑无稳定窗→null、全未检出→null）、
+  等级 4、舒适区选音 3
+
+### 9.4 装机实测记录（2026-11-27，Pixel 6，全程 Pixel 自放自收）
+
+自动化测试音源 `t0-data/gen_wav_t1.py`（带 5 谐波+30¢ 颤音——T0 §7.1
+「合成信号必须带颤音/谐波」教训）：glide 模式 20.0s 整循环（220→110 保持
+→220→440 保持），任意 20s 采集窗覆盖全循环、对相位对齐免疫；steady 模式
+稳定音。push 到 app 外部私有目录后主屏「调试音源」循环。
+
+- **M0 全流程**（glide wav 回放当合成人声）：自检→双滑音→5 音基线→
+  画像落盘一气呵成（EV,phase 日志链完整）；探测得 F3–A4——110Hz 保持段
+  零检出系 Pixel 扬声器低频滚降（首检出 155Hz，物理限制非算法缺陷；
+  110Hz 真人声路径由宿主机 voice-ish 110 案例覆盖）；画像/streak/history
+  三写入经 run-as 读 state.json 核验
+- **M2 判定确定性**（steady 220Hz 回放，画像区间选音 [61,59,63,57,65,55,67]）：
+  实测判定序列 FLAT,FLAT,FLAT,HIT,OCTAVE_DOWN,SHARP,OCTAVE_DOWN 与
+  理论预测（-300/-200/-500/0/-700/+200/-1000 cents）**逐音全符**；小结
+  hit=1/7 avgAbs=440¢；tracker 重置修复前后对照在案（G3 音劣化→恢复）
+- **streak 装机幂等**：同日完成 3 个 session（assess+sing×2），
+  state 里 current=1/best=1 不变，history 3 行齐
+- **提醒**：演示按钮 → dumpsys notification 见「歌霸」标题条目；闹钟
+  dumpsys 见 RTC_WAKEUP REMINDER_FIRE@20:30:00；±15 分调整实测
+  （20:45→20:15→归位 20:30，state 与闹钟同步）
+- **崩溃**：全测试会话 crash buffer 0 条
+- CPU A/B 数据见 §9.2；帧距 42.5ms 由日志 wall 字段 30 帧均值核验
+
+### 9.5 构建与复现
+
+```
+./gradlew clean :app:assembleDebug   # 一条命令过（38 任务）
+./gradlew :validation:run            # 装机前算法+逻辑闸
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+### 9.6 T1 约束遵守与遗留
+
+- 未 push、未合 main（feat/t1-mvp 本地 6 提交自 ba0150e）；MacBook
+  扬声器全程未用（afplay 0 次，参考音一律 Pixel 自放自收）；未动
+  legion/mianba 仓；无新第三方依赖
+- **Caesar 终验两件待办**：① 10 分钟日常练习真实体验（真人声路径——
+  测定引导语照读即可）；② 拔线 10 分钟耗电直测（T0 §5.5 留的活口，
+  预期 <5%）
+- 遗留（移交 T2+）：节奏基线（随 T3）；无画像时默认区间偏男声（女声
+  首测建议先做测定）；提醒为 inexact 闹钟（±15 分钟窗口，免精确闹钟
+  授权 dance，实测 origWhen 精准）；听音段同时发声的混音污染已由
+  tracker 重置缓解，但「边听边唱」姿势仍非设计场景（引导语已明确
+  先听后唱）；uiautomator 在曲线动画下不 idle（T0 已知，EV 通道核验）
