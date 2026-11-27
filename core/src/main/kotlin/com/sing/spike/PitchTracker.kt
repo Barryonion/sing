@@ -8,7 +8,8 @@ import kotlin.math.pow
  * 八度防护 + 3-5 帧对数中值滤波。
  *
  * choose(): MPM 候选峰 → 单帧音高。
- *   - 锚点 = 近几帧中值（历史为空时可用 UI 目标音 expectedF0 兜底）
+ *   - 锚点 = 近几帧中值（历史为空时可用 UI 目标音 expectedF0 兜底；
+ *     T1 起为闭包，练习页换目标音即时生效，无需重建引擎）
  *   - 若 MPM 主选择与锚点相差超过 0.75 个倍频程（≈疑似八度误判），
  *     且候选峰中存在明显更靠近锚点者（至少近 0.1 倍频程），改选之。
  *   - 这是"期望音域窗口"的软实现：只纠八度级大错，不做音高微调偏置。
@@ -16,7 +17,7 @@ import kotlin.math.pow
  */
 class PitchTracker(
     private val medianFrames: Int = 5,
-    private val expectedF0: Double? = null,
+    private val expectedF0: () -> Double? = { null },
 ) {
     private val hist = ArrayDeque<Double>()
 
@@ -28,7 +29,7 @@ class PitchTracker(
         if (raw <= 0.0) return null
         var picked = raw
         // 锚点全程 log2 域：histMedian() 已是对数值，expectedF0 是线性频率需转换
-        val anchorLog = histMedian() ?: expectedF0?.let { log2(it) }
+        val anchorLog = histMedian() ?: expectedF0()?.let { log2(it) }
         if (anchorLog != null) {
             val dRaw = abs(log2(raw) - anchorLog)
             if (dRaw > 0.75) {

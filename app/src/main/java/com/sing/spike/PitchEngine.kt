@@ -24,7 +24,8 @@ import kotlin.math.sqrt
 class PitchEngine(
     private val requestedRate: Int = 48000,
     private val frameSize: Int = 3072,   // 64ms @48k
-    private val hopSize: Int = 1024,     // 21.3ms @48k → ~47 帧/秒
+    private val hopSize: Int = 1024,     // 21.3ms @48k 读块
+    private val analysisStride: Int = 2, // T1 CPU 优化: 每 2 hop 分析一帧 ≈23.4fps
     private val rmsGate: Double = 0.001, // 实测校准: 环境底噪 0.0004-0.0006 / 数字静音 0.0000 / 外放耦合 0.0015 / 人声近讲 0.05+
     private val clarityGate: Double = 0.6,
     /** 期望音域窗口锚点（练习目标音）；T0 实测发现无锚时八度防护会自锁——历史被一次错值污染后无法回正 */
@@ -53,7 +54,7 @@ class PitchEngine(
         val wallNanos: Long,      // System.nanoTime() 分析完成时
         val sampleIndex: Long,    // 帧末样本全局序号
         val captureNanos: Long,   // 帧末样本硬件采集时刻（AudioTimestamp 映射，0=不可用）
-        val f0Mpm: Double?,       // MPM 主选择原始值（不受 RMS 门限影响，永远记录）
+        val f0Mpm: Double?,       // MPM 主选择原始值（RMS 门限下跳过 MPM 时为 null）
         val f0Raw: Double?,       // 单帧选取（八度防护后；仅 rms≥gate 时计算）
         val f0Median: Double?,    // 5 帧对数中值
         val clarity: Double,
@@ -121,7 +122,7 @@ class PitchEngine(
         record = rec
         actualRate = rec.sampleRate
         mpm = Mpm(actualRate.toDouble())
-        tracker = PitchTracker(medianFrames = 5, expectedF0 = expectedF0())
+        tracker = PitchTracker(medianFrames = 5, expectedF0 = expectedF0)
         ring = FloatArray(frameSize + hopSize * 4)
         totalSamples = 0
         lastAnalyzed = -1
@@ -180,7 +181,7 @@ class PitchEngine(
             }
             totalSamples += n
             if (tsCounter++ % 48 == 0) refreshTimestamp(rec)
-            while (totalSamples >= frameSize && totalSamples - lastAnalyzed >= hopSize) {
+            while (totalSamples >= frameSize && totalSamples - lastAnalyzed >= hopSize * analysisStride) {
                 lastAnalyzed = totalSamples
                 analyze(listener)
             }
@@ -205,29 +206,33 @@ class PitchEngine(
     }
 
     private fun analyze(listener: Listener) {
+        // T1 CPU 优化: 热路径 Float 运算（原逐元素 toDouble 是单核 78-97% 的
+        // 主成本之一）; RMS 低于门限直接跳过 MPM 全窗 NSDF（静音/清辅音段，
+        // T0 建议三招之二）
         val ringCap = ring.size
-        var sum = 0.0
+        var sum = 0.0f
         for (i in 0 until frameSize) {
             val idx = ((totalSamples - frameSize + i) % ringCap + ringCap) % ringCap
-            val v = ring[idx.toInt()].toDouble()
-            frameBuf[i] = v.toFloat()
-            sum += v
+            sum += ring[idx.toInt()]
         }
         val mean = sum / frameSize
-        var sq = 0.0
+        var sq = 0.0f
         for (i in 0 until frameSize) {
-            val v = frameBuf[i] - mean
-            frameBuf[i] = v.toFloat()
+            val idx = ((totalSamples - frameSize + i) % ringCap + ringCap) % ringCap
+            val v = ring[idx.toInt()] - mean
+            frameBuf[i] = v
             sq += v * v
         }
-        val rms = sqrt(sq / frameSize)
-        val r = mpm.detect(frameBuf)
-        val clarity = r.best?.value ?: r.strongest?.value ?: 0.0
-        val f0Mpm: Double? = r.best?.f0 ?: r.strongest?.f0
+        val rms = sqrt((sq / frameSize).toDouble())
+        var f0Mpm: Double? = null
+        var clarity = 0.0
         var f0Raw: Double? = null
         var f0Med: Double? = null
         var detected = false
         if (rms >= rmsGate) {
+            val r = mpm.detect(frameBuf)
+            clarity = r.best?.value ?: r.strongest?.value ?: 0.0
+            f0Mpm = r.best?.f0 ?: r.strongest?.f0
             val pick = tracker.choose(r, clarity)
             if (pick != null) {
                 f0Raw = pick
@@ -239,6 +244,8 @@ class PitchEngine(
         val wall = System.nanoTime()
         // CSV 帧日志（装机实测数据采集用）:
         // F,wallNanos,sampleIndex,captureNanos,f0Mpm(-1=无),f0Raw(-1=无),f0Median(-1=无),clarity,rms,detected
+        // (RMS 门限下跳过 MPM 的帧 f0Mpm=-1——T0 版该列"永远记录"，T1 起静音帧
+        //  不再花算力产出一个注定被丢弃的值)
         Log.d(TAG, "F,$wall,$totalSamples,$cap," +
                 "%.2f,%.2f,%.2f,%.3f,%.4f,%b".format(f0Mpm ?: -1.0, f0Raw ?: -1.0, f0Med ?: -1.0, clarity, rms, detected))
         listener.onFrame(

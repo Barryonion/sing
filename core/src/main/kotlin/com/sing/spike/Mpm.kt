@@ -43,25 +43,37 @@ class Mpm(
         val w = n - tauMax
         if (w < 32) return Result(emptyList(), null, null)
 
-        val power = DoubleArray(n + 1)
+        // T1 CPU 优化: 热路径全部 Float 运算（逐元素 toDouble 是 T0 单核
+        // 78-97% 的主成本之一）。相关累加按 512 样本块: 块内 Float 累加、
+        // 块和入 Double —— 数值精度≈纯 Double（块内相对误差 ~6e-5），
+        // 宿主机验证套件守精度回归（validation 模块同一份代码）。
+        val power = FloatArray(n + 1)
         var i = 0
         while (i < n) {
-            val v = x[i].toDouble()
+            val v = x[i]
             power[i + 1] = power[i] + v * v
             i++
         }
 
         val nsdf = DoubleArray(tauMax + 1)
+        val BLK = 512
         var tau = tauMin
         while (tau <= tauMax) {
             var r = 0.0
             var j = 0
             while (j < w) {
-                r += x[j].toDouble() * x[j + tau].toDouble()
-                j++
+                val je = min(w, j + BLK)
+                var acc = 0.0f
+                var k = j
+                while (k < je) {
+                    acc += x[k] * x[k + tau]
+                    k++
+                }
+                r += acc
+                j = je
             }
             // m'(τ) = Σ_{j<W} x_j² + Σ_{j<W} x_{j+τ}²
-            val m = power[w] + (power[w + tau] - power[tau])
+            val m = power[w].toDouble() + (power[w + tau] - power[tau]).toDouble()
             nsdf[tau] = if (m > 1e-12) 2.0 * r / m else 0.0
             tau++
         }
