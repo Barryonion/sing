@@ -22,4 +22,9 @@ object Notes {
         val m = midiFromFreq(f)
         return name(m) to cents(f, freqFromMidi(m))
     }
+
+    /** 唱名（固定 do，C 大调）：C=do … B=si。界面中文显示用。 */
+    private val SOLFEGE = arrayOf("do", "do#", "re", "re#", "mi", "fa", "fa#", "sol", "sol#", "la", "la#", "si")
+
+    fun nameZh(m: Int): String = "%s%d(%s)".format(NAMES[((m % 12) + 12) % 12], (m / 12 - 1), SOLFEGE[((m % 12) + 12) % 12])
 }
