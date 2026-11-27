@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Sing T0</string>
-    <string name="start">Start</string>
-    <string name="stop">Stop</string>
-    <string name="tone_on">Tone on</string>
-    <string name="tone_off">Tone off</string>
-    <string name="target_none">Target: nearest semitone</string>
-    <string name="wav_play">Wav play</string>
+    <string name="app_name">歌霸</string>
+    <string name="entry_assess">水平测定</string>
+    <string name="entry_sing">跟唱练习</string>
+    <string name="entry_today">今日练习</string>
+    <string name="today_title">今日练习</string>
+    <string name="start_today_practice">开始今日练习（跟唱）</string>
+    <string name="wav_toggle">调试音源：wav 循环</string>
+    <string name="test_reminder">演示提醒通知</string>
+    <string name="minus15">−15分</string>
+    <string name="plus15">+15分</string>
+    <string name="status_idle">状态：待命</string>
+    <string name="no_signal">—</string>
 </resources>

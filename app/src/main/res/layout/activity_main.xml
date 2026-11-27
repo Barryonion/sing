@@ -3,119 +3,82 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="16dp">
 
     <TextView
-        android:id="@+id/statusView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="12sp"
-        android:text="status: idle" />
-
-    <com.sing.spike.PitchView
-        android:id="@+id/pitchView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <TextView
-        android:id="@+id/curView"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textSize="26sp"
+        android:text="@string/app_name"
+        android:textSize="34sp"
         android:textStyle="bold"
         android:gravity="center"
-        android:paddingTop="6dp"
-        android:text="—" />
+        android:paddingTop="12dp"
+        android:paddingBottom="4dp" />
 
     <TextView
-        android:id="@+id/paramView"
+        android:id="@+id/streakView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:gravity="center"
+        android:paddingBottom="20dp" />
+
+    <Button
+        android:id="@+id/assessBtn"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:textSize="20sp"
+        android:text="@string/entry_assess" />
+
+    <Button
+        android:id="@+id/singBtn"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="10dp"
+        android:textSize="20sp"
+        android:text="@string/entry_sing" />
+
+    <Button
+        android:id="@+id/todayBtn"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="10dp"
+        android:textSize="20sp"
+        android:text="@string/entry_today" />
+
+    <TextView
+        android:id="@+id/reminderView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textSize="12sp"
-        android:paddingBottom="6dp" />
-
-    <Button
-        android:id="@+id/startBtn"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/start" />
+        android:gravity="center"
+        android:paddingTop="16dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingTop="6dp">
 
         <Button
-            android:id="@+id/toneBtn"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="2"
-            android:text="@string/tone_on" />
-
-        <Button
-            android:id="@+id/toneDownBtn"
+            android:id="@+id/wavBtn"
+            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="−" />
-
-        <TextView
-            android:id="@+id/toneFreqView"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textSize="16sp"
-            android:text="440.0" />
+            android:textSize="12sp"
+            android:text="@string/wav_toggle" />
 
         <Button
-            android:id="@+id/toneUpBtn"
+            android:id="@+id/testRemindBtn"
+            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="+" />
+            android:textSize="12sp"
+            android:text="@string/test_reminder" />
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/targetModeBtn"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="2"
-            android:text="@string/target_none" />
-
-        <Button
-            android:id="@+id/targetDownBtn"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="−" />
-
-        <TextView
-            android:id="@+id/targetNoteView"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textSize="16sp"
-            android:text="—" />
-
-        <Button
-            android:id="@+id/targetUpBtn"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="+" />
-    </LinearLayout>
-
-    <Button
-        android:id="@+id/wavBtn"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/wav_play" />
 </LinearLayout>

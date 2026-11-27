@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 八分音符（简洁自适应图标前景：T0 曲线青色，安全区内 66x66 居中） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group>
+        <!-- 符头（斜椭圆用两圆叠底近似, 单色剪影无差异） -->
+        <path
+            android:fillColor="#4DD0E1"
+            android:pathData="M45,63 a9,7 0 1,0 0.01,0 Z" />
+        <!-- 符干 -->
+        <path
+            android:fillColor="#4DD0E1"
+            android:pathData="M52,30 h6 v42 h-6 Z" />
+        <!-- 符尾 -->
+        <path
+            android:fillColor="#4DD0E1"
+            android:pathData="M58,30 C67,34 71,41 69,54 L63,52 C64,44 62,37 58,34 Z" />
+    </group>
+</vector>
