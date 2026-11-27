@@ -407,7 +407,7 @@ cd ~/github/sing && ./gradlew :validation:run
 - MPM 算法套件（参数与引擎一致：48k/3072/1024/stride2/门限 0.001）：
   稳态 440/220/110 均 0.000% 误差、voice-ish+颤音 0.004%、双向 3 八度
   滑音 max 0.056%、零八度跳、白噪/静音 0% 误检
-- T1 新增 26 项纯逻辑断言（失败即非零退出）：streak 6（首记/同日幂等/
+- T1 新增 28 项纯逻辑断言（失败即非零退出）：streak 7（含 isCompletedToday、冷启动；首记/同日幂等/
   连日递增/断日重置 best 保留/二轮连日/冷启动）、判定边界 8（±50¢ 命中
   界、±600¢ 八度界、帧数不足 NO_VOICE）、窗口统计 1、音域探测 5（滑升+
   保持→边界 ±40¢、慢滑无保持、快滑无稳定窗→null、全未检出→null）、
@@ -427,7 +427,7 @@ cd ~/github/sing && ./gradlew :validation:run
   三写入经 run-as 读 state.json 核验
 - **M2 判定确定性**（steady 220Hz 回放，画像区间选音 [61,59,63,57,65,55,67]）：
   实测判定序列 FLAT,FLAT,FLAT,HIT,OCTAVE_DOWN,SHARP,OCTAVE_DOWN 与
-  理论预测（-300/-200/-500/0/-700/+200/-1000 cents）**逐音全符**；小结
+  理论预测（-400/-200/-500/0/-700/+200/-1000 cents）**逐音全符**；小结
   hit=1/7 avgAbs=440¢；tracker 重置修复前后对照在案（G3 音劣化→恢复）
 - **streak 装机幂等**：同日完成 3 个 session（assess+sing×2），
   state 里 current=1/best=1 不变，history 3 行齐
@@ -447,7 +447,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ### 9.6 T1 约束遵守与遗留
 
-- 未 push、未合 main（feat/t1-mvp 本地 6 提交自 ba0150e）；MacBook
+- 未 push、未合 main（feat/t1-mvp 本地 7 提交自 ba0150e）；MacBook
   扬声器全程未用（afplay 0 次，参考音一律 Pixel 自放自收）；未动
   legion/mianba 仓；无新第三方依赖
 - **Caesar 终验两件待办**：① 10 分钟日常练习真实体验（真人声路径——
